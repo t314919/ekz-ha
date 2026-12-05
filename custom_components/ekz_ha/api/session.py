@@ -3,6 +3,7 @@
 import logging
 import re
 from datetime import UTC, datetime
+from email.utils import parsedate_to_datetime
 
 import aiohttp
 import pyotp
@@ -22,8 +23,30 @@ class EkzConnectionError(ValueError):
     """The login service is unavailable or returned an unexpected page."""
 
 
+class EkzRateLimited(aiohttp.ClientError):
+    """EKZ asked the archive to back off."""
+
+    def __init__(self, retry_after: str | None) -> None:
+        super().__init__("EKZ archive request received HTTP 429")
+        self.delay = 0.0
+        if not retry_after:
+            return
+        if retry_after.isascii() and retry_after.isdecimal() and len(retry_after) <= 9:
+            self.delay = float(retry_after)
+            return
+        try:
+            retry_at = parsedate_to_datetime(retry_after)
+            if retry_at.tzinfo is None:
+                retry_at = retry_at.replace(tzinfo=UTC)
+            self.delay = max(0.0, (retry_at - datetime.now(UTC)).total_seconds())
+        except (ValueError, TypeError, OverflowError):
+            pass
+
+
 class Session:
     """Represents a session with the EKZ API."""
+
+    _archive_requests = False
 
     def __init__(
         self,
@@ -31,10 +54,13 @@ class Session:
         password: str,
         totp_secret: str | None = None,
         device_name: str | None = None,
+        *,
+        archive_requests: bool = False,
     ) -> None:
         """Construct an instance of the EKZ session."""
         self._username = username
         self._password = password
+        self._archive_requests = archive_requests
 
         # Clean and validate TOTP secret
         if totp_secret:
@@ -70,6 +96,10 @@ class Session:
         self._session = None
         self._logged_in = False
 
+    def _check_archive_throttle(self, response: aiohttp.ClientResponse) -> None:
+        if self._archive_requests and response.status == 429:
+            raise EkzRateLimited(response.headers.get("Retry-After"))
+
     async def _fetch_with_retry(
         self, url: str, operation_name: str, empty_value, extra_context: str = ""
     ):
@@ -77,6 +107,7 @@ class Session:
 
         async def _request_json():
             async with self._session.get(url, headers=JSON_HEADERS) as response:
+                self._check_archive_throttle(response)
                 if not response.ok:
                     return response.status, None
                 return response.status, await response.json()
@@ -108,7 +139,7 @@ class Session:
                     extra_context,
                 )
                 continue
-            if data == [] and not attempt:
+            if data == [] and not attempt and not self._archive_requests:
                 _LOGGER.warning(
                     "Refreshing session as fetching %s returned empty results%s - retrying once",
                     operation_name,
@@ -124,6 +155,7 @@ class Session:
         self._init_session()
 
         async with self._session.get("https://my.ekz.ch/verbrauch/", headers=HTML_HEADERS) as r:
+            self._check_archive_throttle(r)
             if not r.ok:
                 raise EkzConnectionError("EKZ seems unreachable")
             html = await r.text()
@@ -142,6 +174,7 @@ class Session:
                 data={"username": self._username, "password": self._password},
                 allow_redirects=True,
             ) as r:
+                self._check_archive_throttle(r)
                 html = await r.text()
                 if not r.ok:
                     if r.status in (400, 401, 403):
@@ -237,6 +270,7 @@ class Session:
                     async with self._session.post(
                         otp_action, data=post_data, allow_redirects=True
                     ) as r:
+                        self._check_archive_throttle(r)
                         html = await r.text()
                         if not r.ok:
                             if r.status in (400, 401, 403):

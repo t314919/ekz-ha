@@ -610,9 +610,9 @@ async def test_setup_returns_with_registered_sensors_while_initial_import_is_blo
     assert not entry._background_tasks
     await hass.async_start()
     await asyncio.wait_for(started.wait(), timeout=1)
-    tasks = list(entry._background_tasks)
-    assert len(tasks) == 1
-    task = tasks[0]
+    tasks = {task.get_name(): task for task in entry._background_tasks}
+    assert set(tasks) == {"EKZ initial import", "EKZ consumption archive"}
+    task = tasks["EKZ initial import"]
     assert not task.done()
     try:
         # HA's startup barrier must not wait for the historical import.
@@ -620,9 +620,9 @@ async def test_setup_returns_with_registered_sensors_while_initial_import_is_blo
         assert not task.done()
         assert registrations
     finally:
-        task.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await task
+        for background in tasks.values():
+            background.cancel()
+        await asyncio.gather(*tasks.values(), return_exceptions=True)
 
 
 async def test_statistics_reset_clears_empty_history_cursor_for_both_import_types(

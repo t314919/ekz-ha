@@ -1,9 +1,11 @@
 """Integration setup, service registration and teardown."""
 
 import logging
+from pathlib import Path
 from typing import Literal
 
 from homeassistant import core
+from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_SCAN_INTERVAL
 from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
@@ -14,6 +16,7 @@ from homeassistant.helpers.update_coordinator import UpdateFailed
 from .api.client import EkzApiClient
 from .api.session import EkzAuthenticationError
 from .const import DEFAULT_SCAN_INTERVAL, DOMAIN
+from .consumption_archive import register_queries, run_archive
 from .coordinator import EkzCoordinator
 from .import_status import ImportStatus
 from .statistics.migration import async_initialize_migration
@@ -28,6 +31,15 @@ from .statistics.recorder import (
 from .statistics.storage import async_save_verified
 
 _LOGGER = logging.getLogger(__name__)
+
+
+async def async_setup(hass: core.HomeAssistant, _config: dict) -> bool:
+    """Serve the installed Explorer module on a dedicated Home Assistant URL."""
+    card = Path(__file__).parent / "explorer" / "ekz-consumption-explorer.js"
+    await hass.http.async_register_static_paths(
+        [StaticPathConfig("/ekz_ha/ekz-consumption-explorer.js", str(card), False)]
+    )
+    return True
 
 
 async def async_setup_entry(hass: core.HomeAssistant, entry: ConfigEntry) -> bool:
@@ -205,9 +217,15 @@ async def async_setup_entry(hass: core.HomeAssistant, entry: ConfigEntry) -> boo
         async_track_time_change(hass, coordinator.async_extend_predictions, minute=1, second=0)
     )
 
+    register_queries(hass)
+
     async def start_initial_import(_hass: core.HomeAssistant) -> None:
         entry.async_create_background_task(
             hass, coordinator.async_request_refresh(), "EKZ initial import"
+        )
+
+        entry.async_create_background_task(
+            hass, run_archive(coordinator, entry), "EKZ consumption archive"
         )
 
     entry.async_on_unload(async_at_started(hass, start_initial_import))

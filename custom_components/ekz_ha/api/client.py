@@ -18,9 +18,13 @@ class EkzApiClient:
         password: str,
         totp_secret: str | None = None,
         device_name: str | None = None,
+        *,
+        archive_requests: bool = False,
     ):
         """Initialize the API client."""
-        self.session = Session(username, password, totp_secret, device_name)
+        self.session = Session(
+            username, password, totp_secret, device_name, archive_requests=archive_requests
+        )
 
     async def close(self) -> None:
         """Close the API session."""

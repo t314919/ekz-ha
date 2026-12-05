@@ -11,6 +11,7 @@ from custom_components.ekz_ha.api.session import (
     JSON_HEADERS,
     EkzAuthenticationError,
     EkzConnectionError,
+    EkzRateLimited,
     Session,
 )
 
@@ -329,3 +330,27 @@ async def test_empty_session_retry_preserves_historical_import(
     assert first_http.get.call_args == retry_http.get.call_args
     reset.assert_awaited_once()
     assert login.await_count == 2
+
+
+async def test_archive_throttle_does_not_reauthenticate_or_retry(monkeypatch):
+    response = FakeResponse(status=429)
+    response.headers = {"Retry-After": "1800"}
+    session, first_http, _, reset, login = make_session(monkeypatch, [response])
+    session._archive_requests = True
+
+    with pytest.raises(EkzRateLimited) as error:
+        await session._fetch_with_retry("https://example.test/data", "Data", {})
+    assert error.value.delay == 1800
+    first_http.get.assert_called_once()
+    reset.assert_not_awaited()
+    login.assert_not_awaited()
+
+
+async def test_archive_empty_response_does_not_reauthenticate(monkeypatch):
+    session, first_http, _, reset, login = make_session(monkeypatch, [FakeResponse(data=[])])
+    session._archive_requests = True
+
+    assert await session._fetch_with_retry("https://example.test/data", "Data", {}) == []
+    first_http.get.assert_called_once()
+    reset.assert_not_awaited()
+    login.assert_not_awaited()

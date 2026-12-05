@@ -1,5 +1,7 @@
 
 
+This fork adds an EKZ consumption archive and Lovelace explorer. See the [HACS installation and Explorer guide](CONSUMPTION-EXPLORER.md).
+
 # EKZ Home Assistant Integration (HACS)
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)

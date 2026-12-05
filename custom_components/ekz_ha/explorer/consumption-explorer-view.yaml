@@ -1,0 +1,7 @@
+# Append this list item to the existing dashboard's views list.
+- title: Consumption Explorer
+  path: consumption-explorer
+  icon: mdi:chart-timeline-variant
+  type: panel
+  cards:
+    - type: custom:ekz-consumption-explorer
