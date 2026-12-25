@@ -1,0 +1,7 @@
+title: Daily Consumption Comparison
+path: daily-consumption-comparison
+icon: mdi:chart-line
+type: panel
+cards:
+  - type: custom:ekz-daily-comparison
+    # installation: "YOUR_INSTALLATION_ID"  # required only for multiple installations

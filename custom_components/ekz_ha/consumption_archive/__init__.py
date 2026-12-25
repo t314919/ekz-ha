@@ -15,6 +15,7 @@ from ..api.session import EkzAuthenticationError, EkzRateLimited
 from ..const import DOMAIN
 from ..statistics.recorder import _energy_statistic_id
 from .analysis import bounds, build_view
+from .daily_comparison import register_daily_query
 from .store import SERIES, SOURCES, ZURICH, Archive, availability, date_or_none
 
 _LOGGER = logging.getLogger(__name__)
@@ -120,6 +121,7 @@ def register_queries(hass):
     if not hass.data.get(_DATA_KEY):
         for command in (installations, query, revisions):
             websocket_api.async_register_command(hass, command)
+        register_daily_query(hass, archive_for, get_coordinator)
         hass.data[_DATA_KEY] = True
 
 
