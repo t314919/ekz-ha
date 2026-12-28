@@ -1,0 +1,1243 @@
+# EKZ Dashboard V7 — reusable starter; see DASHBOARD-V7.md before importing.
+# Replace your_installation_id and ekz_tariff_your_tariff and check every entity ID.
+# German Auditor entity IDs are examples; match your own entity registry.
+title: EKZ Energy & Auditor V7
+views:
+  - title: Energy & Costs
+    path: energy-costs
+    icon: mdi:lightning-bolt
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Electricity Pricing
+            icon: mdi:currency-usd
+          - type: markdown
+            content: >
+              {% set p = states('sensor.ekz_tariff_your_tariff_current_price') |
+              float(none) %}
+
+              {% if p is not none %}
+
+              # {{ (p * 100) | round(2) }} Rp/kWh
+
+              Current electricity tariff
+
+              {% else %}
+
+              Tariff unavailable
+
+              {% endif %}
+          - type: entities
+            title: Live Tariff
+            show_header_toggle: false
+            entities:
+              - entity: sensor.ekz_tariff_your_tariff_current_price
+                name: Current price
+              - entity: sensor.ekz_tariff_your_tariff_average_price_today
+                name: Average today
+              - entity: sensor.ekz_tariff_your_tariff_next_change
+                name: Next price change
+              - entity: button.ekz_tariff_your_tariff_refresh_tariffs
+                name: Refresh tariffs
+          - type: history-graph
+            title: Tariff History — 7 Days
+            hours_to_show: 168
+            entities:
+              - entity: sensor.ekz_tariff_your_tariff_current_price
+                name: Electricity price
+          - type: statistics-graph
+            title: Long-term Tariff History
+            days_to_show: 365
+            period: day
+            stat_types:
+              - mean
+              - min
+              - max
+            entities:
+              - sensor.ekz_tariff_your_tariff_current_price
+      - type: grid
+        cards:
+          - type: heading
+            heading: Consumption Overview
+            icon: mdi:meter-electric
+          - type: statistic
+            entity: ekz_ha:electricity_consumption_your_installation_id
+            name: Today
+            stat_type: change
+            period:
+              calendar:
+                period: day
+          - type: statistic
+            entity: ekz_ha:electricity_consumption_your_installation_id
+            name: Yesterday
+            stat_type: change
+            period:
+              calendar:
+                period: day
+                offset: -1
+          - type: statistic
+            entity: ekz_ha:electricity_consumption_your_installation_id
+            name: This Month
+            stat_type: change
+            period:
+              calendar:
+                period: month
+          - type: statistic
+            entity: ekz_ha:electricity_consumption_your_installation_id
+            name: Last Month
+            stat_type: change
+            period:
+              calendar:
+                period: month
+                offset: -1
+          - type: statistic
+            entity: ekz_ha:electricity_consumption_your_installation_id
+            name: This Year
+            stat_type: change
+            period:
+              calendar:
+                period: year
+          - type: statistic
+            entity: ekz_ha:electricity_consumption_your_installation_id
+            name: Last Year
+            stat_type: change
+            period:
+              calendar:
+                period: year
+                offset: -1
+          - type: markdown
+            title: Consumption Data Quality
+            content: >
+              {% set status = states('sensor.ekz_auditor_zahlerabgleich') %}
+
+              {% set n = states('sensor.ekz_auditor_tage_im_prufverlauf') |
+              int(0) %}
+
+              {% set m = states('sensor.ekz_auditor_tage_mit_zahlerabweichung')
+              | int(0) %}
+
+              {% if status == 'mismatch' %}
+
+              ## ⚠️ EKZ source discrepancy
+
+              {% elif status == 'match' %}
+
+              ## ✅ Latest audit matches
+
+              {% else %}
+
+              ## Audit incomplete or unavailable
+
+              {% endif %}
+
+              **{{ m }} of {{ n }}** audited days have discrepancies.
+
+
+              Consumption statistics above reflect the imported
+
+              load profile, not independently verified meter totals.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Daily Consumption Reconciliation
+            icon: mdi:scale-balance
+          - type: markdown
+            content: >
+              {% set meter = states('sensor.ekz_auditor_tageszahlerwert') |
+              float(none) %}
+
+              {% set profile = states('sensor.ekz_auditor_lastprofilsumme') |
+              float(none) %}
+
+              {% set recorder = states('sensor.ekz_auditor_recorder_summe') |
+              float(none) %}
+
+              ## {{ states('sensor.ekz_auditor_prufdatum') }}
+
+
+              | Source | Consumption |
+
+              | :--- | ---: |
+
+              | EKZ Daily Meter | {{ meter | round(3) if meter is not none else
+              'N/A' }} kWh |
+
+              | EKZ Load Profile | {{ profile | round(3) if profile is not none
+              else 'N/A' }} kWh |
+
+              | HA Recorder | {{ recorder | round(3) if recorder is not none
+              else 'N/A' }} kWh |
+
+
+              {% if meter is not none and profile is not none %}
+
+              **Meter discrepancy:** {{ (meter-profile) | round(3) }} kWh
+
+              {% if meter > 0 %}
+
+              **Profile coverage by energy:** {{ (profile/meter*100) | round(2)
+              }}%
+
+              {% endif %}
+
+              {% endif %}
+
+
+              {% if recorder is not none and profile is not none %}
+
+              **Recorder discrepancy:** {{ (recorder-profile) | round(3) }} kWh
+
+              {% endif %}
+          - type: tile
+            entity: sensor.ekz_auditor_tageszahlerwert
+            name: Daily Meter
+            icon: mdi:meter-electric
+          - type: tile
+            entity: sensor.ekz_auditor_lastprofilsumme
+            name: Load Profile
+            icon: mdi:chart-line
+          - type: tile
+            entity: sensor.ekz_auditor_recorder_summe
+            name: HA Recorder
+            icon: mdi:database-check
+          - type: tile
+            entity: sensor.ekz_auditor_zahler_minus_lastprofil
+            name: EKZ Source Difference
+            icon: mdi:alert-circle-outline
+      - type: grid
+        cards:
+          - type: heading
+            heading: Energy Dashboard
+            icon: mdi:home-lightning-bolt
+          - type: energy-date-selection
+          - type: energy-usage-graph
+          - type: energy-sources-table
+      - type: grid
+        cards:
+          - type: heading
+            heading: Short-term Consumption
+            icon: mdi:chart-bar
+          - type: statistics-graph
+            title: Hourly — Last 48 Hours
+            days_to_show: 2
+            period: hour
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Consumption
+          - type: statistics-graph
+            title: Hourly — Last 7 Days
+            days_to_show: 7
+            period: hour
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Consumption
+          - type: statistics-graph
+            title: Daily — Last 30 Days
+            days_to_show: 30
+            period: day
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Consumption
+      - type: grid
+        cards:
+          - type: heading
+            heading: Historical Consumption
+            icon: mdi:chart-timeline-variant
+          - type: statistics-graph
+            title: Daily — Last 90 Days
+            days_to_show: 90
+            period: day
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Consumption
+          - type: statistics-graph
+            title: Weekly — Last Year
+            days_to_show: 365
+            period: week
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Consumption
+          - type: statistics-graph
+            title: Monthly — Last 3 Years
+            days_to_show: 1095
+            period: month
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Consumption
+      - type: grid
+        cards:
+          - type: heading
+            heading: Cost Analytics
+            icon: mdi:cash-multiple
+          - type: markdown
+            title: Audited Day — Estimated Cost
+            content: >
+              {% set p = states('sensor.ekz_tariff_your_tariff_current_price') |
+              float(none) %}
+
+              {% set m = states('sensor.ekz_auditor_tageszahlerwert') |
+              float(none) %}
+
+              {% set l = states('sensor.ekz_auditor_lastprofilsumme') |
+              float(none) %}
+
+              {% set r = states('sensor.ekz_auditor_recorder_summe') |
+              float(none) %}
+
+
+              {% if p is not none %}
+
+              Reference tariff: **{{ (p*100) | round(2) }} Rp/kWh**
+
+
+              | Source | Estimated CHF |
+
+              | :--- | ---: |
+
+              | Daily Meter | {{ (m*p) | round(2) if m is not none else 'N/A' }}
+              |
+
+              | Load Profile | {{ (l*p) | round(2) if l is not none else 'N/A'
+              }} |
+
+              | Recorder | {{ (r*p) | round(2) if r is not none else 'N/A' }} |
+
+
+              {% if m is not none and l is not none %}
+
+              ## CHF {{ ((m-l)*p) | round(2) }}
+
+              Estimated cost impact of the source discrepancy.
+
+              {% endif %}
+
+              {% else %}
+
+              Current tariff unavailable.
+
+              {% endif %}
+
+
+              *Calculated using the current tariff, not the historical
+
+              tariff applicable on the audited date. Fixed charges excluded.*
+          - type: markdown
+            title: Current Price Reference
+            content: >
+              {% set p = states('sensor.ekz_tariff_your_tariff_current_price') |
+              float(none) %}
+
+              {% if p is not none %}
+
+              | Consumption | Estimated cost |
+
+              | ---: | ---: |
+
+              {% for kwh in [10,25,50,100,500,1000] -%}
+
+              | {{ kwh }} kWh | CHF {{ (kwh*p) | round(2) }} |
+
+              {% endfor %}
+
+              {% else %}
+
+              Tariff unavailable.
+
+              {% endif %}
+          - type: markdown
+            title: Historical Cost Availability
+            content: |
+              Historical costs require time-aligned consumption
+              and tariff data.
+
+              Current-price estimates are not historical invoices.
+
+              Historical tariff backfill and audited cost statistics
+              are not yet implemented.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Consumption Forecast
+            icon: mdi:chart-bell-curve-cumulative
+          - type: statistics-graph
+            title: Actual vs Prediction — 30 Days
+            days_to_show: 30
+            period: day
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Imported consumption
+              - entity: ekz_ha:electricity_consumption_your_installation_id_prediction
+                name: Prediction
+          - type: statistics-graph
+            title: Actual vs Prediction — 90 Days
+            days_to_show: 90
+            period: day
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Imported consumption
+              - entity: ekz_ha:electricity_consumption_your_installation_id_prediction
+                name: Prediction
+      - type: grid
+        cards:
+          - type: heading
+            heading: Synchronization
+            icon: mdi:cloud-sync
+          - type: entities
+            title: EKZ Data Fetcher
+            entities:
+              - entity: sensor.ekz_your_installation_id_importstatus_verbrauch
+                name: Import status
+              - entity: sensor.ekz_your_installation_id_last_import
+                name: Last imported measurement
+              - entity: sensor.ekz_your_installation_id_next_sync
+                name: Next synchronization
+              - entity: sensor.ekz_your_installation_id_contract_start
+                name: Contract start
+          - type: entities
+            title: EKZ Auditor
+            entities:
+              - entity: sensor.ekz_auditor_aktualisierungsstatus
+                name: Audit status
+              - entity: sensor.ekz_auditor_letzte_erfolgreiche_aktualisierung
+                name: Last successful audit
+              - entity: sensor.ekz_auditor_prufdatum
+                name: Audited date
+              - entity: button.ekz_auditor_jetzt_prufen
+                name: Refresh audit
+  - title: Data Quality & Audit
+    path: data-quality
+    icon: mdi:shield-check-outline
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Audit Status
+            icon: mdi:shield-search
+          - type: markdown
+            title: Data Quality Scorecard
+            content: >
+              {% set refresh =
+              states('sensor.ekz_auditor_aktualisierungsstatus') %}
+
+              {% set meter = states('sensor.ekz_auditor_zahlerabgleich') %}
+
+              {% set recorder = states('sensor.ekz_auditor_recorder_abgleich')
+              %}
+
+              {% set expected =
+              states('sensor.ekz_auditor_erwartete_intervalle') | int(0) %}
+
+              {% set missing = states('sensor.ekz_auditor_fehlende_intervalle')
+              | int(none) %}
+
+              {% set n = states('sensor.ekz_auditor_tage_im_prufverlauf') |
+              int(0) %}
+
+              {% set m = states('sensor.ekz_auditor_tage_mit_zahlerabweichung')
+              | int(0) %}
+
+
+              **Audit date:** {{ states('sensor.ekz_auditor_prufdatum') }}
+
+
+              | Check | Result |
+
+              | :--- | :--- |
+
+              | Refresh | {{ '✅ Current' if refresh == 'current' else refresh }}
+              |
+
+              | Meter reconciliation | {{ '✅ Match' if meter == 'match' else '⚠️
+              ' ~ meter }} |
+
+              | Recorder reconciliation | {{ '✅ Match' if recorder == 'match'
+              else recorder }} |
+
+              | Interval completeness | {{ ((expected-missing)/expected*100) |
+              round(2) if expected > 0 and missing is not none else 'N/A' }}% |
+
+              | Audited days | {{ n }} |
+
+              | Days with discrepancy | {{ m }} |
+
+              | Discrepancy rate | {{ (m/n*100) | round(2) if n > 0 else 'N/A'
+              }}% |
+          - type: entities
+            title: Audit Controls
+            entities:
+              - sensor.ekz_auditor_aktualisierungsstatus
+              - sensor.ekz_auditor_prufdatum
+              - sensor.ekz_auditor_letzte_erfolgreiche_aktualisierung
+              - button.ekz_auditor_jetzt_prufen
+      - type: grid
+        cards:
+          - type: heading
+            heading: EKZ Source Reconciliation
+            icon: mdi:scale-balance
+          - type: tile
+            entity: sensor.ekz_auditor_zahlerabgleich
+            name: Meter Validation
+          - type: tile
+            entity: sensor.ekz_auditor_tageszahlerwert
+            name: Daily Meter
+          - type: tile
+            entity: sensor.ekz_auditor_lastprofilsumme
+            name: Load Profile
+          - type: tile
+            entity: sensor.ekz_auditor_zahler_minus_lastprofil
+            name: Source Discrepancy
+          - type: markdown
+            title: Source Discrepancy Analysis
+            content: >
+              {% set m = states('sensor.ekz_auditor_tageszahlerwert') |
+              float(none) %}
+
+              {% set p = states('sensor.ekz_auditor_lastprofilsumme') |
+              float(none) %}
+
+              {% if m is not none and p is not none %}
+
+              ## {{ (m-p) | round(3) }} kWh
+
+              Difference between EKZ meter and load profile.
+
+
+              {% if m > 0 %}
+
+              **Relative deviation:** {{ ((m-p)/m*100) | round(2) }}%
+
+
+              **Load profile / meter:** {{ (p/m*100) | round(2) }}%
+
+              {% endif %}
+
+              {% else %}
+
+              Audit data unavailable.
+
+              {% endif %}
+          - type: history-graph
+            title: Reported Audit Values — 7 Days
+            hours_to_show: 168
+            entities:
+              - entity: sensor.ekz_auditor_tageszahlerwert
+                name: Meter
+              - entity: sensor.ekz_auditor_lastprofilsumme
+                name: Load profile
+              - entity: sensor.ekz_auditor_recorder_summe
+                name: Recorder
+          - type: history-graph
+            title: Reported Meter Discrepancy
+            hours_to_show: 168
+            entities:
+              - sensor.ekz_auditor_zahler_minus_lastprofil
+      - type: grid
+        cards:
+          - type: heading
+            heading: Recorder Reconciliation
+            icon: mdi:database-check-outline
+          - type: tile
+            entity: sensor.ekz_auditor_recorder_abgleich
+            name: Recorder Validation
+          - type: tile
+            entity: sensor.ekz_auditor_recorder_summe
+            name: Recorded Energy
+          - type: tile
+            entity: sensor.ekz_auditor_abweichende_stunden
+            name: Deviating Hours
+          - type: markdown
+            title: Recorder Accuracy
+            content: >
+              {% set p = states('sensor.ekz_auditor_lastprofilsumme') |
+              float(none) %}
+
+              {% set r = states('sensor.ekz_auditor_recorder_summe') |
+              float(none) %}
+
+              {% set h = states('sensor.ekz_auditor_abweichende_stunden') |
+              int(none) %}
+
+              {% set status = states('sensor.ekz_auditor_recorder_abgleich') %}
+
+
+              {% if status == 'match' %}
+
+              ## ✅ Recorder matches
+
+              {% elif status == 'daily_total_match' %}
+
+              ## Daily total matches
+
+              Hourly reconciliation is not established.
+
+              {% elif status == 'not_configured' %}
+
+              ## Recorder not configured
+
+              {% else %}
+
+              ## Recorder status: {{ status }}
+
+              {% endif %}
+
+
+              {% if p is not none and r is not none %}
+
+              | Metric | Result |
+
+              | :--- | ---: |
+
+              | Load profile | {{ p | round(3) }} kWh |
+
+              | Recorder | {{ r | round(3) }} kWh |
+
+              | Difference | {{ (r-p) | round(3) }} kWh |
+
+              | Deviating hours | {{ h if h is not none else 'N/A' }} |
+
+              {% endif %}
+          - type: history-graph
+            title: Recorder Validation History
+            hours_to_show: 168
+            entities:
+              - sensor.ekz_auditor_recorder_abgleich
+              - sensor.ekz_auditor_abweichende_stunden
+      - type: grid
+        cards:
+          - type: heading
+            heading: Interval Completeness
+            icon: mdi:clock-check-outline
+          - type: tile
+            entity: sensor.ekz_auditor_erwartete_intervalle
+            name: Expected Intervals
+          - type: tile
+            entity: sensor.ekz_auditor_fehlende_intervalle
+            name: Missing Intervals
+          - type: markdown
+            title: Quarter-hour Coverage
+            content: >
+              {% set e = states('sensor.ekz_auditor_erwartete_intervalle') |
+              int(0) %}
+
+              {% set m = states('sensor.ekz_auditor_fehlende_intervalle') |
+              int(none) %}
+
+
+              {% if e > 0 and m is not none %}
+
+              # {{ ((e-m)/e*100) | round(2) }}%
+
+
+              Received: **{{ e-m }} / {{ e }} intervals**
+
+
+              Missing: **{{ m }} intervals**
+
+
+              {% if m == 0 %}
+
+              All expected intervals are available.
+
+              {% else %}
+
+              The load profile is incomplete.
+
+              {% endif %}
+
+              {% else %}
+
+              Coverage unavailable.
+
+              {% endif %}
+
+
+              Complete intervals do not guarantee correct energy values.
+
+              Expected counts account for the audited day's duration.
+          - type: history-graph
+            title: Missing Intervals History
+            hours_to_show: 168
+            entities:
+              - sensor.ekz_auditor_fehlende_intervalle
+      - type: grid
+        cards:
+          - type: heading
+            heading: Historical Audit
+            icon: mdi:calendar-search
+          - type: tile
+            entity: sensor.ekz_auditor_tage_im_prufverlauf
+            name: Audited Days
+          - type: tile
+            entity: sensor.ekz_auditor_tage_mit_zahlerabweichung
+            name: Days with Discrepancy
+          - type: markdown
+            title: Historical Quality Summary
+            content: >
+              {% set n = states('sensor.ekz_auditor_tage_im_prufverlauf') |
+              int(0) %}
+
+              {% set m = states('sensor.ekz_auditor_tage_mit_zahlerabweichung')
+              | int(0) %}
+
+              {% if n > 0 %}
+
+              # {{ (m/n*100) | round(2) }}%
+
+              Meter discrepancy rate
+
+
+              | Metric | Days |
+
+              | :--- | ---: |
+
+              | Total audited | {{ n }} |
+
+              | Meter discrepancies | {{ m }} |
+
+              | Without flagged discrepancy | {{ n-m }} |
+
+              {% else %}
+
+              No historical audit data.
+
+              {% endif %}
+
+
+              Days without a flagged discrepancy may include
+
+              incomplete audits.
+          - type: history-graph
+            title: Audit Coverage History
+            hours_to_show: 720
+            entities:
+              - sensor.ekz_auditor_tage_im_prufverlauf
+              - sensor.ekz_auditor_tage_mit_zahlerabweichung
+      - type: grid
+        cards:
+          - type: heading
+            heading: Historical Backfill
+            icon: mdi:database-clock-outline
+          - type: tile
+            entity: sensor.ekz_auditor_historische_prufung
+            name: Backfill Status
+          - type: tile
+            entity: sensor.ekz_auditor_historisch_angeforderte_tage
+            name: Requested Days
+          - type: tile
+            entity: sensor.ekz_auditor_historisch_geprufte_tage
+            name: Completed Days
+          - type: markdown
+            title: Backfill Progress
+            content: >
+              {% set total =
+              states('sensor.ekz_auditor_historisch_angeforderte_tage') | int(0)
+              %}
+
+              {% set done =
+              states('sensor.ekz_auditor_historisch_geprufte_tage') | int(0) %}
+
+              {% set status = states('sensor.ekz_auditor_historische_prufung')
+              %}
+
+
+              {% if total > 0 %}
+
+              # {{ (done/total*100) | round(1) }}%
+
+              **{{ done }} of {{ total }} days completed**
+
+              {% else %}
+
+              No active backfill request.
+
+              {% endif %}
+
+
+              Status: **{{ status }}**
+
+
+              {% if status == 'completed' %}
+
+              ✅ Historical audit completed.
+
+              {% endif %}
+          - type: markdown
+            title: Available Backfill Range
+            content: >
+              {% set c = 'sensor.ekz_auditor_konfiguration' %}
+
+              **Earliest:** {{ state_attr(c,'earliest_backfill_date') or 'N/A'
+              }}
+
+
+              **Latest:** {{ state_attr(c,'latest_backfill_date') or 'N/A' }}
+
+
+              This is the configured retention range, not a
+
+              guarantee that EKZ has data for every date.
+          - type: button
+            name: Open Historical Audit Action
+            icon: mdi:calendar-search
+            tap_action:
+              action: navigate
+              navigation_path: /developer-tools/action
+      - type: grid
+        cards:
+          - type: heading
+            heading: Auditor Configuration
+            icon: mdi:cog-outline
+          - type: markdown
+            title: Active Configuration
+            content: >
+              {% set c = 'sensor.ekz_auditor_konfiguration' %}
+
+
+              **Version:** {{ states(c) }}
+
+
+              **Recorder statistic:**
+
+
+              `{{ state_attr(c,'statistic_id') or 'Not configured' }}`
+
+
+              | Parameter | Value |
+
+              | :--- | ---: |
+
+              | Refresh interval | {{ state_attr(c,'refresh_hours') }} h |
+
+              | Rolling audit window | {{ state_attr(c,'window_days') }} days |
+
+              | Publication delay | {{ state_attr(c,'publication_lag_days') }}
+              days |
+
+              | Retention | {{ state_attr(c,'retention_days') }} days |
+          - type: button
+            name: Integration Settings
+            icon: mdi:cog
+            tap_action:
+              action: navigate
+              navigation_path: /config/integrations
+      - type: grid
+        cards:
+          - type: heading
+            heading: Historical Import Diagnostics
+            icon: mdi:chart-box-outline
+          - type: statistics-graph
+            title: Daily Imported Consumption — 90 Days
+            days_to_show: 90
+            period: day
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Current import
+          - type: statistics-graph
+            title: Legacy vs Current Import
+            days_to_show: 1095
+            period: month
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Current statistics
+              - entity: sensor.electricity_consumption_ekz_your_installation_id
+                name: Legacy statistics
+          - type: markdown
+            title: Historical Data Interpretation
+            content: |
+              Imported cumulative statistics may contain
+              historical discontinuities.
+
+              The current Auditor validates meter totals,
+              load profiles and Recorder consumption.
+
+              Historical cumulative-sum anomalies require
+              separate investigation.
+
+              Audit sensor history shows when audit results
+              were reported, not the original measurement dates.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Integration Health
+            icon: mdi:heart-pulse
+          - type: entities
+            title: Installed Integrations
+            entities:
+              - entity: update.ekz_auditor
+                name: EKZ Auditor
+              - entity: update.ekz_dynamic_tariffs_update
+                name: EKZ Dynamic Tariffs
+              - entity: update.ekz_elektrizitatswerke_des_kantons_zurich_data_fetcher_update
+                name: EKZ Data Fetcher
+          - type: markdown
+            title: Installed Versions
+            content: >
+              | Integration | Installed | Latest |
+
+              | :--- | :--- | :--- |
+
+              | Auditor | {{
+              state_attr('update.ekz_auditor','installed_version') }} | {{
+              state_attr('update.ekz_auditor','latest_version') }} |
+
+              | Tariffs | {{
+              state_attr('update.ekz_dynamic_tariffs_update','installed_version')
+              }} | {{
+              state_attr('update.ekz_dynamic_tariffs_update','latest_version')
+              }} |
+
+              | Data Fetcher | {{
+              state_attr('update.ekz_elektrizitatswerke_des_kantons_zurich_data_fetcher_update','installed_version')
+              }} | {{
+              state_attr('update.ekz_elektrizitatswerke_des_kantons_zurich_data_fetcher_update','latest_version')
+              }} |
+          - type: markdown
+            title: Project Resources
+            content: >
+              [EKZ Auditor — GitHub](https://github.com/t314919/ha-ekz-auditor)
+
+
+              [EKZ Data Fetcher — GitHub](https://github.com/t314919/ekz-ha)
+
+
+              [EKZ Dynamic Tariffs —
+              GitHub](https://github.com/schmidtfx/ekz-tariffs)
+
+
+              [myEKZ Portal](https://my.ekz.ch/)
+  - title: Consumption Explorer
+    path: consumption-explorer
+    icon: mdi:chart-timeline-variant
+    type: panel
+    cards:
+      - type: custom:ekz-consumption-explorer
+  - title: 15-Minute Analysis
+    path: interval-analysis
+    icon: mdi:chart-timeline-variant
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Interval Pricing
+            icon: mdi:cash-clock
+          - type: tile
+            entity: sensor.ekz_tariff_your_tariff_current_price
+            name: Current Tariff
+          - type: tile
+            entity: sensor.ekz_tariff_your_tariff_average_price_today
+            name: Average Today
+          - type: tile
+            entity: sensor.ekz_tariff_your_tariff_next_change
+            name: Next Price Change
+          - type: markdown
+            title: Tariff Schedule Summary
+            content: >
+              {% set e = 'sensor.ekz_tariff_your_tariff_current_price' %}
+
+              {% set today = state_attr(e,'raw_today') or [] %}
+
+              {% set tomorrow = state_attr(e,'raw_tomorrow') or [] %}
+
+
+              **Tariff:** {{ state_attr(e,'tariff_name') }}
+
+
+              **Published:** {{ state_attr(e,'publication_timestamp') }}
+
+
+              | Metric | Today | Tomorrow |
+
+              | :--- | ---: | ---: |
+
+              | Intervals | {{ today | count }} | {{ tomorrow | count }} |
+
+              | Hours covered | {{ today | count / 4 }} | {{ tomorrow | count /
+              4 }} |
+
+              | Minimum Rp/kWh | {{ ((today|min)*100)|round(2) if today else
+              'N/A' }} | {{ ((tomorrow|min)*100)|round(2) if tomorrow else 'N/A'
+              }} |
+
+              | Maximum Rp/kWh | {{ ((today|max)*100)|round(2) if today else
+              'N/A' }} | {{ ((tomorrow|max)*100)|round(2) if tomorrow else 'N/A'
+              }} |
+
+              | Average Rp/kWh | {{ ((today|sum)/(today|count)*100)|round(2) if
+              today else 'N/A' }} | {{
+              ((tomorrow|sum)/(tomorrow|count)*100)|round(2) if tomorrow else
+              'N/A' }} |
+          - type: entities
+            entities:
+              - entity: button.ekz_tariff_your_tariff_refresh_tariffs
+                name: Refresh Tariff Schedule
+      - type: grid
+        cards:
+          - type: heading
+            heading: Today's 15-Minute Tariffs
+            icon: mdi:calendar-today
+          - type: markdown
+            title: Today — Hourly Price Matrix
+            content: >
+              {% set e = 'sensor.ekz_tariff_your_tariff_current_price' %}
+
+              {% set prices = state_attr(e,'raw_today') or [] %}
+
+              {% set day = state_attr(e,'schedule_date') %}
+
+              {% set start = as_timestamp(day ~ 'T00:00:00+00:00', none) if day
+              else none %}
+
+
+              **{{ day }}**
+
+
+              {% if prices | count == 96 %}
+
+              | Hour | :00 | :15 | :30 | :45 |
+
+              | :--- | ---: | ---: | ---: | ---: |
+
+              {% for h in range(24) -%}
+
+              | {{ '%02d' | format(h) }} | {{ (prices[h*4]*100)|round(2) }} | {{
+              (prices[h*4+1]*100)|round(2) }} | {{ (prices[h*4+2]*100)|round(2)
+              }} | {{ (prices[h*4+3]*100)|round(2) }} |
+
+              {% endfor %}
+
+
+              {% elif prices %}
+
+              Non-standard day: {{ prices|count }} intervals.
+
+
+              | Interval | Rp/kWh |
+
+              | ---: | ---: |
+
+              {% for p in prices -%}
+
+              | {{ loop.index }} | {{ (p*100)|round(2) }} |
+
+              {% endfor %}
+
+              {% else %}
+
+              No tariff schedule available.
+
+              {% endif %}
+
+
+              All prices in Rp/kWh.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Tomorrow's 15-Minute Tariffs
+            icon: mdi:calendar-arrow-right
+          - type: markdown
+            title: Tomorrow — Hourly Price Matrix
+            content: >
+              {% set e = 'sensor.ekz_tariff_your_tariff_current_price' %}
+
+              {% set prices = state_attr(e,'raw_tomorrow') or [] %}
+
+              {% set day = state_attr(e,'schedule_date') %}
+
+
+              {% if day %}
+
+              **{{ (as_datetime(day) + timedelta(days=1)).strftime('%Y-%m-%d')
+              }}**
+
+              {% endif %}
+
+
+              {% if prices | count == 96 %}
+
+              | Hour | :00 | :15 | :30 | :45 |
+
+              | :--- | ---: | ---: | ---: | ---: |
+
+              {% for h in range(24) -%}
+
+              | {{ '%02d' | format(h) }} | {{ (prices[h*4]*100)|round(2) }} | {{
+              (prices[h*4+1]*100)|round(2) }} | {{ (prices[h*4+2]*100)|round(2)
+              }} | {{ (prices[h*4+3]*100)|round(2) }} |
+
+              {% endfor %}
+
+
+              {% elif prices %}
+
+              Non-standard day: {{ prices|count }} intervals.
+
+
+              | Interval | Rp/kWh |
+
+              | ---: | ---: |
+
+              {% for p in prices -%}
+
+              | {{ loop.index }} | {{ (p*100)|round(2) }} |
+
+              {% endfor %}
+
+              {% else %}
+
+              Tomorrow's tariff schedule is not available yet.
+
+              {% endif %}
+
+
+              All prices in Rp/kWh.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Consumption Resolution
+            icon: mdi:meter-electric
+          - type: statistics-graph
+            title: Available Consumption — Hourly
+            days_to_show: 3
+            period: hour
+            chart_type: bar
+            stat_types:
+              - change
+            entities:
+              - entity: ekz_ha:electricity_consumption_your_installation_id
+                name: Imported consumption
+          - type: markdown
+            title: Quarter-hour Consumption Availability
+            content: >
+              {% set expected =
+              states('sensor.ekz_auditor_erwartete_intervalle') | int(0) %}
+
+              {% set missing = states('sensor.ekz_auditor_fehlende_intervalle')
+              | int(none) %}
+
+
+              **Audited date:** {{ states('sensor.ekz_auditor_prufdatum') }}
+
+
+              {% if expected > 0 and missing is not none %}
+
+              **Available intervals:** {{ expected-missing }} / {{ expected }}
+
+
+              **Completeness:** {{ ((expected-missing)/expected*100)|round(2)
+              }}%
+
+              {% endif %}
+
+
+              The Consumption Explorer tab shows archived quarter-hour
+
+              consumption values. The Auditor exposes daily audit summaries.
+
+
+              The graph above shows genuine hourly statistics.
+
+              No artificial quarter-hour values are generated.
+      - type: grid
+        cards:
+          - type: heading
+            heading: Interval Data Quality
+            icon: mdi:shield-check-outline
+          - type: tile
+            entity: sensor.ekz_auditor_erwartete_intervalle
+            name: Expected Intervals
+          - type: tile
+            entity: sensor.ekz_auditor_fehlende_intervalle
+            name: Missing Intervals
+          - type: tile
+            entity: sensor.ekz_auditor_abweichende_stunden
+            name: Deviating Recorder Hours
+          - type: tile
+            entity: sensor.ekz_auditor_zahlerabgleich
+            name: Meter Validation
+          - type: tile
+            entity: sensor.ekz_auditor_recorder_abgleich
+            name: Recorder Validation
+          - type: entities
+            entities:
+              - entity: sensor.ekz_auditor_prufdatum
+                name: Audited Date
+              - entity: button.ekz_auditor_jetzt_prufen
+                name: Refresh Audit
+      - type: grid
+        cards:
+          - type: heading
+            heading: Interval Cost Reference
+            icon: mdi:calculator
+          - type: markdown
+            title: Electrical Load Cost
+            content: >
+              {% set p = states('sensor.ekz_tariff_your_tariff_current_price') |
+              float(none) %}
+
+
+              {% if p is not none %}
+
+              Current tariff: **{{ (p*100)|round(2) }} Rp/kWh**
+
+
+              | Load | kWh / 15 min | CHF / 15 min |
+
+              | ---: | ---: | ---: |
+
+              {% for kw in [0.1,0.5,1,2,3,5,10] -%}
+
+              | {{ kw }} kW | {{ (kw/4)|round(3) }} | {{ (kw/4*p)|round(4) }} |
+
+              {% endfor %}
+
+              {% else %}
+
+              Current tariff unavailable.
+
+              {% endif %}
+
+
+              Illustrative load scenarios, not measured consumption.
+
+              Fixed charges excluded.
+  - title: Daily Consumption Comparison
+    path: daily-consumption-comparison
+    icon: mdi:chart-line
+    type: panel
+    cards:
+      - type: custom:ekz-daily-comparison
+        # installation: "YOUR_INSTALLATION_ID"  # needed for multiple installations
