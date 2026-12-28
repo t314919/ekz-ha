@@ -1,11 +1,30 @@
+# EKZ Home Assistant Integration — archive-enabled fork
 
+This is [t314919/ekz-ha](https://github.com/t314919/ekz-ha), a fork of [dmoo500/ekz-ha](https://github.com/dmoo500/ekz-ha). It retains the upstream myEKZ importer and extends it with a local consumption archive and visualization. Both have the Home Assistant integration domain `ekz_ha`: choose one, not both.
 
-This fork adds an EKZ consumption archive and Lovelace explorer. See the [HACS installation and Explorer guide](CONSUMPTION-EXPLORER.md).
+## Start here
 
-# EKZ Home Assistant Integration (HACS)
+| Component | Purpose | Required for V7 |
+| --- | --- | --- |
+| This fork, 0.3.3+ | Existing Recorder import, local quarter-hour/daily meter/daily EDM archive, Consumption Explorer and Daily Consumption Comparison | Yes, for archive cards |
+| [EKZ Auditor](https://github.com/t314919/ha-ekz-auditor) | Separate optional audit of EKZ sources and Recorder, scheduled checks and backfill | Optional, for audit cards |
+| [EKZ Dynamic Tariffs](https://github.com/schmidtfx/ekz-tariffs) | Electricity prices, not consumption measurements | Optional, for price cards |
+| [Dashboard V7](DASHBOARD-V7.md) | Five-tab Lovelace template joining these views | Optional UI |
+
+- **Install/update:** [HACS installation and Explorer guide](CONSUMPTION-EXPLORER.md). Use this fork’s URL, not upstream, for archive features.
+- **Daily comparison:** [setup and data semantics](DAILY-COMPARISON.md), introduced in [release 0.3.3](https://github.com/t314919/ekz-ha/releases/tag/0.3.3).
+- **Complete reusable dashboard:** [setup guide](DASHBOARD-V7.md) and [five-tab YAML](EKZ-Dashboard-V7.yaml). Existing users can add just the fifth tab.
+- **Migration:** back up configuration, Recorder, dashboard and archive before switching the source. Preserve your integration entry and statistics. Do not run `ekz_ha.reset_statistics` merely to upgrade. Schedule any necessary HA restart yourself.
+
+The charts query the local SQLite archive without additional EKZ requests or Recorder writes. Normal archive population and optional Auditor refresh/backfill do make EKZ requests. The supported endpoints do not establish an independent hourly EKZ feed. Imported hourly statistics are derived from consumption readings; daily meter and daily EDM are separate EKZ sources. A complete profile can disagree with the daily meter total; neither completeness nor source agreement proves billing accuracy.
+
+## Upstream importer documentation
+
+The inherited guide below describes the base importer, with installation links adjusted for this fork.
+
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://github.com/hacs/integration)
-[![GitHub release](https://img.shields.io/github/v/release/dmoo500/ekz-ha)](https://github.com/dmoo500/ekz-ha/releases)
+[![GitHub release](https://img.shields.io/github/v/release/t314919/ekz-ha)](https://github.com/t314919/ekz-ha/releases)
 [![License](https://img.shields.io/github/license/dmoo500/ekz-ha)](LICENSE)
 [![GitHub issues](https://img.shields.io/github/issues/dmoo500/ekz-ha)](https://github.com/dmoo500/ekz-ha/issues)
 [![GitHub stars](https://img.shields.io/github/stars/dmoo500/ekz-ha)](https://github.com/dmoo500/ekz-ha/stargazers)
@@ -22,13 +41,13 @@ Version **0.3.1 and later require Home Assistant 2024.12.5 or newer**.
 Version 0.3.0 requires Home Assistant 2024.10.0 or newer. Update Home
 Assistant before upgrading EKZ if you are using an older version.
 
-[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=dmoo500&repository=ekz-ha&category=integration)
+[![Open your Home Assistant instance and open a repository inside the Home Assistant Community Store.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=t314919&repository=ekz-ha&category=integration)
 
 1. Open HACS and select "Custom Repositories".
-2. Add this GitHub repository (`https://github.com/dmoo500/ekz-ha`) as a custom repository (type: Integration).
-3. Search for "EKZ" and install the integration.
+2. Add this GitHub repository (`https://github.com/t314919/ekz-ha`) as a custom repository (type: Integration).
+3. Search for "EKZ" and install this fork (0.3.3+ for Daily Consumption Comparison). If switching from upstream, preserve the existing configuration entry and backups.
 4. Restart Home Assistant.
-5. Add the integration via the user interface and enter your credentials (see **Configuration** below).
+5. On a new setup, add the integration via the user interface and enter your credentials (see **Configuration** below). On upgrade, reuse the existing entry.
 
 ## Configuration
 
@@ -245,7 +264,7 @@ replacing it; fixing the storage error allows a safe retry.
 
 ## Reporting a problem
 
-Use the [bug-report form](https://github.com/dmoo500/ekz-ha/issues/new?template=bug_report.yml).
+For upstream importer issues, use the [upstream bug-report form](https://github.com/dmoo500/ekz-ha/issues/new?template=bug_report.yml).
 Include your exact EKZ integration version (including any beta suffix), Home Assistant version,
 steps to reproduce, import-status attributes, actual selected statistic IDs and any warning text.
 
@@ -270,4 +289,6 @@ IDs consistently when masking them. Do not reset or delete statistics just to co
 
 ## Credits
 - Originally started by [stefanloerwald](https://github.com/stefanloerwald/ekz-ha).
-- Forked and actively maintained by [dmoo500](https://github.com/dmoo500/ekz-ha), who implemented all current features including device/entity management, statistics import, TOTP-based 2FA support, and HA 2025 compatibility.
+- Forked and actively maintained by [dmoo500](https://github.com/dmoo500/ekz-ha), who implemented the base importer features including device/entity management, statistics import, TOTP-based 2FA support, and HA 2025 compatibility.
+
+- Archive, Consumption Explorer and Daily Consumption Comparison extensions maintained in [t314919/ekz-ha](https://github.com/t314919/ekz-ha).
